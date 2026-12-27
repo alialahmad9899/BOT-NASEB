@@ -144,16 +144,19 @@ async def application_error(update: object, context: Any) -> None:
         logger.error("Failed to send user-facing error message: ReplyError", exc_info=True)
 
 
-async def _health(_: Request) -> PlainTextResponse:
-    return PlainTextResponse("ok")
-
-
 def create_web_app(application: Application, settings: Settings) -> Starlette:
+    async def health(_: Request) -> PlainTextResponse:
+        if not application.running:
+            return PlainTextResponse("not_ready", status_code=503)
+        return PlainTextResponse("ok")
+
     async def telegram_webhook(request: Request) -> JSONResponse:
-        if settings.webhook_secret:
-            provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-            if not hmac.compare_digest(provided, settings.webhook_secret):
-                return JSONResponse({"ok": False}, status_code=403)
+        if not settings.webhook_secret:
+            logger.error("Rejected Telegram webhook: WEBHOOK_SECRET is not configured")
+            return JSONResponse({"ok": False, "error": "webhook_not_configured"}, status_code=503)
+        provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not hmac.compare_digest(provided, settings.webhook_secret):
+            return JSONResponse({"ok": False}, status_code=403)
         try:
             payload = await request.json()
             update = Update.de_json(payload, bot=application.bot)
@@ -162,7 +165,7 @@ def create_web_app(application: Application, settings: Settings) -> Starlette:
             return JSONResponse({"ok": False}, status_code=400)
         return JSONResponse({"ok": True})
 
-    return Starlette(routes=[Route("/health", _health, methods=["GET"]), Route(settings.webhook_path, telegram_webhook, methods=["POST"])])
+    return Starlette(routes=[Route("/health", health, methods=["GET"]), Route(settings.webhook_path, telegram_webhook, methods=["POST"])])
 
 
 async def _run_webhook(application: Application, settings: Settings) -> None:
