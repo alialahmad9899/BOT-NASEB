@@ -1,7 +1,7 @@
 import asyncio
 from types import SimpleNamespace
 
-from app.handlers import safe_routing
+from app.handlers import admin_entry, safe_routing
 
 
 class ImmutableCallbackQuery:
@@ -48,6 +48,7 @@ def test_viewer_cannot_use_direct_force_save_path(monkeypatch):
         return 123
 
     monkeypatch.setattr(safe_routing, "effective_role", lambda context, user_id: "viewer")
+    monkeypatch.setattr(admin_entry, "_role", lambda context, user_id: "viewer")
     monkeypatch.setattr(safe_routing.admin_v2, "_save_add", forbidden_save)
 
     class Callback(ImmutableCallbackQuery):
