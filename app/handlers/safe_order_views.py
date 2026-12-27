@@ -14,6 +14,7 @@ from app.database.models import Order
 from app.database.repositories import OrderRepository, ProfileRepository
 from app.keyboards.client import client_main_keyboard, client_order_detail_keyboard, client_orders_keyboard
 from app.services.admin_meta import get_order_meta
+from app.services.admin_access import effective_role
 from app.services.profiles import format_admin_profile
 from app.handlers import admin_v2
 
@@ -25,6 +26,16 @@ def _session(context: Any):
     if factory is None:
         raise RuntimeError("قاعدة البيانات غير مهيأة")
     return factory()
+
+
+async def _admin_view_allowed(update: Any, context: Any) -> bool:
+    user = update.effective_user
+    if user is not None and effective_role(context, int(user.id)) is not None:
+        return True
+    query = getattr(update, "callback_query", None)
+    if query is not None:
+        await query.answer("❌ ما عندك صلاحية لعرض طلبات التواصل.", show_alert=True)
+    return False
 
 
 def _payment_label(status: str | None) -> str:
@@ -177,6 +188,8 @@ def _admin_order_detail_keyboard(data: dict[str, Any]) -> InlineKeyboardMarkup:
 
 
 async def admin_orders_view(update: Any, context: Any, page: int, filter_name: str) -> int:
+    if not await _admin_view_allowed(update, context):
+        return END
     with _session(context) as session:
         rows, has_next = load_admin_order_rows(session, page, filter_name)
     if not rows:
@@ -208,6 +221,8 @@ async def admin_orders_view(update: Any, context: Any, page: int, filter_name: s
 
 
 async def admin_order_view(update: Any, context: Any, number: int) -> int:
+    if not await _admin_view_allowed(update, context):
+        return END
     with _session(context) as session:
         data = load_admin_order_detail(session, number)
     if data is None:
