@@ -27,8 +27,9 @@ def test_force_save_is_routed_directly_without_callback_mutation(monkeypatch):
     monkeypatch.setattr(safe_routing.admin_v2, "_save_add", fake_save)
     monkeypatch.setattr(safe_routing, "admin_callback", legacy_route_must_not_run)
 
+    monkeypatch.setattr(safe_routing, "effective_role", lambda context, user_id: "owner")
     query = ImmutableCallbackQuery("admin:v2:add:save:force")
-    update = SimpleNamespace(callback_query=query)
+    update = SimpleNamespace(callback_query=query, effective_user=SimpleNamespace(id=123))
     context = SimpleNamespace(user_data={})
 
     result = asyncio.run(safe_routing.admin_callback_router(update, context))
