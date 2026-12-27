@@ -52,10 +52,11 @@ def _last_int(data: str) -> int | None:
 
 async def admin_callback_router(update: Any, context: Any) -> int:
     user = update.effective_user
-    if user is None or effective_role(context, int(user.id)) is None:
+    data = update.callback_query.data or ""
+    role = effective_role(context, int(user.id)) if user is not None else None
+    if role is None or (data == "admin:v2:add:save:force" and role == "viewer"):
         return await admin_callback(update, context)
 
-    data = update.callback_query.data or ""
     if data == "admin:v2:add:save:force":
         return await admin_v2._save_add(update, context)
     if _admin_order_list_requested(data):
