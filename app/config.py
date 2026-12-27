@@ -58,6 +58,16 @@ class Settings:
         if not webhook_path.startswith("/"):
             webhook_path = "/" + webhook_path
 
+        public_base_url = (os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").strip() or None
+        webhook_secret = os.getenv("WEBHOOK_SECRET", "").strip() or None
+        if public_base_url and not webhook_secret:
+            raise SettingsError("WEBHOOK_SECRET is required when using webhook mode")
+        if webhook_secret and (
+            len(webhook_secret) > 256
+            or any(not (char.isascii() and (char.isalnum() or char in "_-")) for char in webhook_secret)
+        ):
+            raise SettingsError("WEBHOOK_SECRET must be 1-256 characters using only letters, digits, '_' or '-'")
+
         ai_model = os.getenv("AI_MODEL", DEFAULT_AI_MODEL).strip() or DEFAULT_AI_MODEL
         if ai_model in LEGACY_AI_MODELS:
             ai_model = DEFAULT_AI_MODEL
@@ -84,8 +94,8 @@ class Settings:
             ai_api_key=os.getenv("AI_API_KEY") or None,
             ai_model=ai_model,
             database_url=os.getenv("DATABASE_URL") or None,
-            public_base_url=(os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or None),
-            webhook_secret=os.getenv("WEBHOOK_SECRET") or None,
+            public_base_url=public_base_url,
+            webhook_secret=webhook_secret,
             webhook_path=webhook_path,
             port=port,
             cham_cash_account=os.getenv("CHAM_CASH_ACCOUNT", "").strip(),
