@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.handlers import admin_v2
+from app.services.admin_access import effective_role
 from app.handlers.admin_entry import admin_callback, admin_text
 from app.handlers.client import client_callback
 from app.handlers.safe_order_views import (
@@ -50,6 +51,10 @@ def _last_int(data: str) -> int | None:
 
 
 async def admin_callback_router(update: Any, context: Any) -> int:
+    user = update.effective_user
+    if user is None or effective_role(context, int(user.id)) is None:
+        return await admin_callback(update, context)
+
     data = update.callback_query.data or ""
     if data == "admin:v2:add:save:force":
         return await admin_v2._save_add(update, context)
@@ -64,6 +69,10 @@ async def admin_callback_router(update: Any, context: Any) -> int:
 
 
 async def admin_text_router(update: Any, context: Any) -> int:
+    user = update.effective_user
+    if user is None or effective_role(context, int(user.id)) is None:
+        return await admin_text(update, context)
+
     if context.user_data.get("v2_flow") == "search_input":
         return await admin_search_text(update, context)
     return await admin_text(update, context)
